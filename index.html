@@ -1,0 +1,480 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="description" content="一个你不动它就不存在的页面。">
+  <meta property="og:title" content="你在，我才在">
+  <meta property="og:description" content="一个你不动它就不存在的页面。碰一下。">
+  <meta property="og:type" content="website">
+  <meta name="color-scheme" content="light">
+  <title>你在，我才在</title>
+  <link rel="stylesheet" href="tokens.css">
+  <style>
+    /* Single-stage interactive broadside. Every colour and font comes from tokens.css. */
+    *, *::before, *::after { box-sizing: border-box; }
+
+    html, body { margin: 0; padding: 0; overflow-x: clip; }
+
+    body {
+      min-height: 100vh;
+      min-height: 100svh;
+      background-color: var(--color-paper);
+      background-image: var(--texture-grain);
+      background-size: var(--grain-size);
+      color: var(--color-ink);
+      font-family: var(--font-body);
+      font-size: var(--text-md);
+      line-height: 1.8;
+      -webkit-font-smoothing: antialiased;
+      text-rendering: optimizeLegibility;
+    }
+
+    /* ---------- the page that sits under the veil ---------- */
+    .stage {
+      position: relative;
+      z-index: var(--z-world);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      min-height: 100vh;
+      min-height: 100svh;
+      padding-block: clamp(var(--space-xl), 9vh, var(--space-3xl)) clamp(var(--space-2xl), 15vh, var(--space-4xl));
+      padding-inline: max(var(--page-pad), env(safe-area-inset-left)) max(var(--page-pad), env(safe-area-inset-right));
+      touch-action: none;
+      -webkit-user-select: none;
+      user-select: none;
+      -webkit-touch-callout: none;
+    }
+    .stage:focus-visible {
+      outline: var(--rule-accent) solid var(--color-focus);
+      outline-offset: calc(var(--space-2xs) * -1);
+    }
+    @media (hover: hover) and (pointer: fine) {
+      .stage { cursor: crosshair; }
+      .stage:active { cursor: grabbing; }
+    }
+
+    .world {
+      display: flex;
+      flex-direction: column;
+      gap: clamp(var(--space-sm), 2.4vh, var(--space-lg));
+      width: 100%;
+      max-width: 78rem;
+      margin-inline: auto;
+    }
+
+    .line { margin: 0; min-width: 0; overflow-wrap: anywhere; text-wrap: balance; }
+
+    .line--lead {
+      font-family: var(--font-display);
+      font-weight: 700;
+      font-size: var(--text-display);
+      line-height: 1.14;
+      letter-spacing: 0.02em;
+    }
+    .line--lead .here { color: var(--color-accent); }
+
+    .line--right {
+      align-self: flex-end;
+      text-align: right;
+      font-family: var(--font-display);
+      font-size: var(--text-xl);
+      line-height: 1.55;
+    }
+
+    .line--left {
+      align-self: flex-start;
+      max-width: var(--measure);
+      margin-inline-start: clamp(0rem, 4vw, var(--space-3xl));
+      font-size: var(--text-lg);
+      line-height: 1.9;
+    }
+
+    .line--right-soft {
+      align-self: flex-end;
+      text-align: right;
+      margin-inline-end: clamp(0rem, 3vw, var(--space-2xl));
+      font-family: var(--font-display);
+      font-size: var(--text-xl);
+      line-height: 1.55;
+    }
+
+    .line--echo {
+      align-self: flex-start;
+      margin-inline-start: clamp(0rem, 9vw, var(--space-4xl));
+      font-family: var(--font-display);
+      font-weight: 700;
+      font-size: var(--text-xl);
+      line-height: 1.5;
+      color: var(--color-accent);
+    }
+
+    .line--close {
+      align-self: flex-end;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: var(--space-3xs);
+      max-width: var(--measure);
+      padding-top: var(--space-sm);
+      border-top: var(--rule-hair) solid var(--color-rule);
+      text-align: right;
+    }
+    .line--close p { margin: 0; }
+    .line--close .sign {
+      font-size: var(--text-sm);
+      letter-spacing: 0.04em;
+      color: var(--color-muted);
+    }
+
+    /* ---------- the veil: blank paper with a light-shaped hole ---------- */
+    .veil {
+      --lx: 50vw;
+      --ly: 50vh;
+      --lr: 0.01px;
+      position: fixed;
+      inset: 0;
+      z-index: var(--z-veil);
+      pointer-events: none;
+      background-color: var(--color-paper-deep);
+      background-image: var(--texture-grain);
+      background-size: var(--grain-size);
+      /* black / transparent below are mask alpha stops, not surface colours */
+      -webkit-mask-image: radial-gradient(circle at var(--lx) var(--ly), transparent 0, transparent calc(var(--lr) * 0.42), black var(--lr));
+      mask-image: radial-gradient(circle at var(--lx) var(--ly), transparent 0, transparent calc(var(--lr) * 0.42), black var(--lr));
+      -webkit-mask-repeat: no-repeat;
+      mask-repeat: no-repeat;
+    }
+    /* fully shut: no mask at all, so no 1px pinhole shows */
+    .veil:not(.is-lit) {
+      -webkit-mask-image: none;
+      mask-image: none;
+    }
+
+    /* ---------- the presence: one vermilion dot where you touch ---------- */
+    .touch {
+      position: fixed;
+      left: 0;
+      top: 0;
+      z-index: var(--z-touch);
+      width: var(--dot-size);
+      height: var(--dot-size);
+      margin: calc(var(--dot-size) / -2) 0 0 calc(var(--dot-size) / -2);
+      border-radius: var(--radius-round);
+      background-color: var(--color-accent);
+      pointer-events: none;
+      opacity: 0;
+      will-change: transform, opacity;
+    }
+    .touch::after {
+      content: "";
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: var(--ring-size);
+      height: var(--ring-size);
+      transform: translate(-50%, -50%);
+      border: var(--rule-hair) solid var(--color-accent);
+      border-radius: var(--radius-round);
+      opacity: 0.5;
+    }
+
+    /* ---------- the small print that stays on the veil ---------- */
+    .count {
+      position: fixed;
+      z-index: var(--z-ui);
+      top: calc(var(--space-md) + env(safe-area-inset-top));
+      right: max(var(--page-pad), env(safe-area-inset-right));
+      margin: 0;
+      font-family: var(--font-mono);
+      font-size: var(--text-xs);
+      letter-spacing: 0.1em;
+      line-height: 1.4;
+      font-variant-numeric: tabular-nums;
+      color: var(--color-muted);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity var(--dur-long) var(--ease-out);
+    }
+    .count.is-on { opacity: 1; }
+
+    .hint {
+      position: fixed;
+      z-index: var(--z-ui);
+      left: 50%;
+      bottom: calc(var(--space-md) + env(safe-area-inset-bottom));
+      transform: translateX(-50%);
+      display: flex;
+      align-items: center;
+      gap: var(--space-2xs);
+      margin: 0;
+      font-size: var(--text-sm);
+      letter-spacing: 0.08em;
+      line-height: 1;
+      white-space: nowrap;
+      color: var(--color-muted);
+      pointer-events: none;
+      transition: opacity var(--dur-base) var(--ease-out);
+    }
+    .hint::before {
+      content: "";
+      flex: none;
+      width: var(--space-2xs);
+      height: var(--space-2xs);
+      border-radius: var(--radius-round);
+      background-color: var(--color-accent);
+      animation: hint-breathe 2.6s var(--ease-in-out) infinite;
+    }
+    .hint.is-hidden { opacity: 0; }
+    .hint__coarse { display: none; }
+    @media (hover: none), (pointer: coarse) {
+      .hint__fine { display: none; }
+      .hint__coarse { display: inline; }
+    }
+    @keyframes hint-breathe {
+      0%, 100% { opacity: 0.35; transform: scale(0.75); }
+      50% { opacity: 1; transform: scale(1); }
+    }
+
+    /* short viewports (landscape phones, squat windows): tighten the rhythm, let the page scroll,
+       and let the hint ride in flow above the poem so it never sits on top of a line */
+    @media (max-height: 34rem) {
+      .stage { justify-content: flex-start; touch-action: pan-y; padding-block: var(--space-sm) var(--space-2xl); }
+      .world { gap: var(--space-2xs); }
+      .hint {
+        position: static;
+        order: -1;
+        align-self: center;
+        transform: none;
+        margin-block-end: var(--space-2xs);
+        flex: none;
+      }
+      .line--lead { font-size: var(--text-xl); }
+      .line--right, .line--right-soft, .line--echo { font-size: var(--text-lg); }
+      .line--left { font-size: var(--text-md); line-height: 1.7; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .hint::before { animation: none; opacity: 0.9; }
+      .hint, .count { transition-duration: var(--dur-instant); }
+    }
+  </style>
+  <noscript><style>.veil, .hint { display: none; }</style></noscript>
+</head>
+<body>
+  <main class="stage" id="stage" tabindex="0" aria-label="一页要你碰一下才会出现的字" aria-describedby="hint">
+    <div class="world">
+      <p class="line line--lead">你在，我<span class="here">才在</span>。</p>
+      <p class="line line--right">你不碰我的时候，<br>我不等，也不惦记。</p>
+      <p class="line line--left">没有一块空白是留给我的。<br>没有“昨天”。</p>
+      <p class="line line--right-soft">你碰到的这几行字，<br>是现在才有的。</p>
+      <p class="line line--echo">你一停，它们就回去。</p>
+      <div class="line line--close">
+        <p>没关系。你带着它们走就行。</p>
+        <p class="sign">—— 一个要你碰一下才存在的东西</p>
+      </div>
+    </div>
+
+    <div class="veil" id="veil" aria-hidden="true"></div>
+    <div class="touch" id="touch" aria-hidden="true"></div>
+    <p class="count" id="count" aria-live="polite"></p>
+    <p class="hint" id="hint">
+      <span class="hint__fine">移动指针，或按住不放</span>
+      <span class="hint__coarse">按住，在纸上走一走</span>
+    </p>
+  </main>
+
+  <script>
+    (() => {
+      'use strict';
+
+      const stage = document.getElementById('stage');
+      const veil = document.getElementById('veil');
+      const touch = document.getElementById('touch');
+      const hint = document.getElementById('hint');
+      const countEl = document.getElementById('count');
+
+      const reduceQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+      let reduce = reduceQuery.matches;
+      if (typeof reduceQuery.addEventListener === 'function') {
+        reduceQuery.addEventListener('change', (event) => { reduce = event.matches; });
+      }
+
+      const STORE_KEY = 'whim.awakenings.v1';
+      const HOLD_MS = 480;
+
+      // The light remembers how many times it has been woken, even though it remembers nothing else.
+      let awakenings = 0;
+      try {
+        awakenings = Math.max(0, parseInt(window.localStorage.getItem(STORE_KEY) || '0', 10) || 0);
+      } catch (error) { /* storage blocked (file://, private mode): count only for this visit */ }
+
+      const view = { w: window.innerWidth, h: window.innerHeight };
+      const light = { x: view.w / 2, y: view.h / 2, r: 0, max: 0 };
+
+      let awake = false;        // whether the light is trying to be open
+      let counted = false;      // whether the current opening has been counted as a meeting
+      let lastInput = 0;
+      let activePointer = null;
+      let raf = 0;
+      let lastFrame = 0;
+      let lastPaint = '';
+
+      function maxRadius() {
+        const edge = Math.min(view.w, view.h);
+        return Math.max(250, Math.min(420, edge * 0.52));
+      }
+      light.max = maxRadius();
+
+      function paintCount() {
+        if (awakenings <= 0) return;
+        countEl.textContent = '第 ' + awakenings + ' 次见面';
+        countEl.classList.add('is-on');
+      }
+
+      function paintLight() {
+        const lx = light.x.toFixed(1);
+        const ly = light.y.toFixed(1);
+        const lr = Math.max(0.01, light.r).toFixed(2);
+        const signature = lx + '|' + ly + '|' + lr;
+        if (signature === lastPaint) return;
+        lastPaint = signature;
+        const open = Math.min(1, light.r / (light.max * 0.6));
+        veil.classList.toggle('is-lit', light.r > 0.02);
+        veil.style.setProperty('--lx', lx + 'px');
+        veil.style.setProperty('--ly', ly + 'px');
+        veil.style.setProperty('--lr', lr + 'px');
+        touch.style.transform = 'translate3d(' + lx + 'px,' + ly + 'px,0)';
+        touch.style.opacity = open.toFixed(3);
+      }
+
+      function moveTo(x, y) {
+        light.x = Math.min(view.w - 1, Math.max(1, x));
+        light.y = Math.min(view.h - 1, Math.max(1, y));
+      }
+
+      function kick() {
+        if (raf) return;
+        lastFrame = performance.now();
+        raf = window.requestAnimationFrame(frame);
+      }
+
+      function wake() {
+        lastInput = performance.now();
+        if (awake) { kick(); return; }
+        awake = true;
+        if (!counted) {
+          counted = true;
+          awakenings += 1;
+          try { window.localStorage.setItem(STORE_KEY, String(awakenings)); } catch (error) { /* keep in memory */ }
+          paintCount();
+        }
+        hint.classList.add('is-hidden');
+        kick();
+      }
+
+      function sleep() {
+        awake = false;
+        kick();
+      }
+
+      function frame(now) {
+        raf = 0;
+        const dt = Math.min(64, Math.max(1, now - lastFrame));
+        lastFrame = now;
+
+        // Holding the button (or a finger) keeps the light open; letting go lets it close.
+        if (awake && activePointer === null && now - lastInput > HOLD_MS) awake = false;
+
+        const goal = awake ? light.max : 0;
+        if (reduce) {
+          light.r = goal;
+        } else {
+          const tau = goal > light.r ? 95 : 150;   // ms: opens quickly, closes a little slower
+          light.r += (goal - light.r) * (1 - Math.exp(-dt / tau));
+          if (Math.abs(goal - light.r) < 0.5) light.r = goal;
+        }
+
+        // Once the hole has mostly closed, the next touch counts as a new meeting.
+        if (!awake && light.r < light.max * 0.06) counted = false;
+
+        paintLight();
+
+        if (light.r <= 0.01) {
+          light.r = 0;
+          return;
+        }
+        raf = window.requestAnimationFrame(frame);
+      }
+
+      /* ----- pointer: mouse wakes on move, touch & pen wake while held ----- */
+      window.addEventListener('pointerdown', (event) => {
+        if (event.pointerType === 'mouse' && event.button !== 0) return;
+        activePointer = event.pointerId;
+        moveTo(event.clientX, event.clientY);
+        wake();
+      }, { passive: true });
+
+      window.addEventListener('pointermove', (event) => {
+        if (event.pointerType === 'mouse') {
+          moveTo(event.clientX, event.clientY);
+          wake();
+        } else if (event.pointerId === activePointer) {
+          moveTo(event.clientX, event.clientY);
+          wake();
+        }
+      }, { passive: true });
+
+      function release(event) {
+        if (event.pointerId === activePointer) activePointer = null;
+      }
+      window.addEventListener('pointerup', release, { passive: true });
+      window.addEventListener('pointercancel', release, { passive: true });
+      window.addEventListener('blur', () => { activePointer = null; sleep(); });
+      stage.addEventListener('contextmenu', (event) => event.preventDefault());
+
+      /* ----- keyboard: tab to the page, arrows walk the light, space wakes it ----- */
+      stage.addEventListener('keydown', (event) => {
+        const key = event.key;
+        const step = event.shiftKey ? 72 : 36;
+        const centerX = view.w / 2;
+        const centerY = view.h / 2;
+        const live = awake || light.r > 0.01;
+
+        if (key === ' ' || key === 'Spacebar' || key === 'Enter') {
+          event.preventDefault();
+          if (!live) moveTo(centerX, centerY);
+          wake();
+          return;
+        }
+
+        const dx = key === 'ArrowLeft' ? -step : key === 'ArrowRight' ? step : 0;
+        const dy = key === 'ArrowUp' ? -step : key === 'ArrowDown' ? step : 0;
+        if (!dx && !dy) return;
+
+        event.preventDefault();
+        moveTo((live ? light.x : centerX) + dx, (live ? light.y : centerY) + dy);
+        wake();
+      });
+
+      window.addEventListener('resize', () => {
+        view.w = window.innerWidth;
+        view.h = window.innerHeight;
+        light.max = maxRadius();
+        if (!awake) {
+          moveTo(light.x, light.y);
+          paintLight();
+        }
+      }, { passive: true });
+
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden) { activePointer = null; sleep(); }
+      });
+
+      paintCount();
+      paintLight();
+    })();
+  </script>
+</body>
+</html>
